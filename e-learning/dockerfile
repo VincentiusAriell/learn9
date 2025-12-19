@@ -1,0 +1,40 @@
+# Use Python 3.11 slim image for smaller size
+FROM python:3.11-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system build dependencies commonly required by packages like cryptography
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    gcc \
+    libssl-dev \
+    libffi-dev \
+    python3-dev \
+    cargo \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements and install (assumes Dockerfile build context is the e-learning folder)
+COPY requirements.txt ./
+
+RUN python -m pip install --upgrade pip setuptools wheel
+RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir gunicorn
+
+# Copy application source
+COPY . ./
+
+# Ensure uploads directory exists
+RUN mkdir -p static/uploads
+
+# Environment
+ENV FLASK_APP=app.py
+ENV PYTHONUNBUFFERED=1
+
+# Expose port (Railway will set PORT env var)
+EXPOSE ${PORT:-5000}
+
+# Start the app with Gunicorn; use shell form so ${PORT} expands at runtime
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 4 --timeout 120 app:app"]
+
